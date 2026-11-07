@@ -37,13 +37,16 @@ try {
   await page.waitForTimeout(8_000);
 
   // Open the "Download" dropdown that sits next to Bars / Stocks / Zoom.
-  const dl = page.getByRole('button', { name: /^\s*download/i })
-    .or(page.locator('button:has-text("Download")')).first();
+  // The page has more than one "Download" button (the results table has its
+  // own). Pick the first one that comes AFTER the "Backtest History" heading.
+  const heading = page.getByText(/backtest history/i).first();
+  const dl = heading.locator(
+    'xpath=following::*[self::button or @role="button"][contains(normalize-space(.), "Download")][1]');
   await dl.waitFor({ timeout: 60_000 });
   await dl.click();
 
   // Click "CSV" in the dropdown and capture the file.
-  const csvItem = page.getByText(/^\s*CSV\s*$/).first();
+  const csvItem = page.getByText(/^\s*CSV\s*$/).locator('visible=true').first();
   await csvItem.waitFor({ timeout: 15_000 });
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 60_000 }),
@@ -54,7 +57,10 @@ try {
 
   const lines = fs.readFileSync(target, 'utf8').trim().split('\n').length;
   console.log(`Saved ${target} (${lines} lines)`);
+  const header = fs.readFileSync(target, 'utf8').split('\n')[0];
+  console.log('Header:', header);
   if (lines < 2) throw new Error('Downloaded CSV is empty');
+  if (!/date/i.test(header)) console.warn('Warning: no Date column; this looks like the results table, not the backtest file');
 } catch (err) {
   console.error('Download failed:', err.message);
   await shot('failure');
