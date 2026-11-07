@@ -4,99 +4,223 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pivot Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  // Apply the saved theme before first paint to avoid a flash.
+  try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
 <style>
 :root{
-  --bg:#f6f5f2;--card:#fff;--ink:#1b1b1f;--muted:#6b6b75;--line:#e6e4df;
-  --a:#0f8a5f;--a-bg:#e3f4ec;--b:#2f5fd0;--b-bg:#e6edfb;--c:#a8640c;--c-bg:#fbf0dd;
-  --w:#6b6b75;--w-bg:#efeee9;--bar:#2f5fd0;--bar2:#9db3ea;--neg:#c23b3b;
+  --bg:#fbfbfc; --panel:#ffffff; --panel-2:#f4f4f6; --hover:#f0f0f3;
+  --line:#e6e6ea; --line-2:#d9d9df;
+  --ink:#1a1b1e; --ink-2:#3c3d44; --muted:#6f7079; --faint:#9a9ba3;
+  --accent:#5e6ad2; --accent-soft:rgba(94,106,210,.10);
+  --green:#1f9d6b; --green-soft:rgba(31,157,107,.10);
+  --amber:#b7791f; --amber-soft:rgba(183,121,31,.10);
+  --red:#d1453b; --blue:#3b82f6; --blue-soft:rgba(59,130,246,.10);
+  --gray-soft:rgba(111,112,121,.10);
+  --shadow:0 1px 2px rgba(16,17,20,.04), 0 0 0 1px var(--line);
+  --bar:#5e6ad2; --bar2:#d5d8f3;
+  color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#121216;--card:#1b1b21;--ink:#ececf1;--muted:#9a9aa6;--line:#2b2b33;
-  --a:#43c58f;--a-bg:#16332a;--b:#7aa0ff;--b-bg:#1c2741;--c:#e3a548;--c-bg:#3a2a12;
-  --w:#9a9aa6;--w-bg:#24242b;--bar:#7aa0ff;--bar2:#34466f;--neg:#ff7b7b;
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#08090a; --panel:#0f1011; --panel-2:#141516; --hover:#191a1c;
+  --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.12);
+  --ink:#f7f8f8; --ink-2:#d0d6e0; --muted:#8a8f98; --faint:#62666d;
+  --accent:#7c84e8; --accent-soft:rgba(124,132,232,.14);
+  --green:#4cc38a; --green-soft:rgba(76,195,138,.12);
+  --amber:#e2a54a; --amber-soft:rgba(226,165,74,.12);
+  --red:#f2685e; --blue:#6aa7ff; --blue-soft:rgba(106,167,255,.12);
+  --gray-soft:rgba(255,255,255,.06);
+  --shadow:0 0 0 1px var(--line);
+  --bar:#7c84e8; --bar2:#2a2d45;
+  color-scheme:dark;
 }}
+:root[data-theme="dark"]{
+  --bg:#08090a; --panel:#0f1011; --panel-2:#141516; --hover:#191a1c;
+  --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.12);
+  --ink:#f7f8f8; --ink-2:#d0d6e0; --muted:#8a8f98; --faint:#62666d;
+  --accent:#7c84e8; --accent-soft:rgba(124,132,232,.14);
+  --green:#4cc38a; --green-soft:rgba(76,195,138,.12);
+  --amber:#e2a54a; --amber-soft:rgba(226,165,74,.12);
+  --red:#f2685e; --blue:#6aa7ff; --blue-soft:rgba(106,167,255,.12);
+  --gray-soft:rgba(255,255,255,.06);
+  --shadow:0 0 0 1px var(--line);
+  --bar:#7c84e8; --bar2:#2a2d45;
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 60px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
-h1{font-size:22px;margin:0}
-.sub{color:var(--muted);font-size:13px}
-h2{font-size:16px;margin:28px 0 10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:16px}
-.kpi .n{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
-.kpi .l{color:var(--muted);font-size:12px}
-ul.notes{margin:0;padding-left:18px}ul.notes li{margin:6px 0}
-nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:24px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}
-nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
-nav button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01";letter-spacing:-.005em}
+a{color:inherit}
+button{font:inherit;color:inherit}
+
+/* ---- app shell: sidebar + main ---- */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;background:var(--bg)}
+.brand{display:flex;align-items:center;gap:9px;padding:6px 8px 16px;font-weight:600;font-size:14px;letter-spacing:-.01em}
+.logo{width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,var(--accent),#a5adf5);display:grid;place-items:center}
+.logo svg{width:12px;height:12px}
+.navlabel{font-size:11px;color:var(--faint);padding:14px 8px 6px;font-weight:500}
+#tabs{display:flex;flex-direction:column;gap:1px}
+#tabs button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:6px;color:var(--ink-2);cursor:pointer;font-weight:500}
+#tabs button svg{width:15px;height:15px;color:var(--muted);flex:none}
+#tabs button:hover{background:var(--hover)}
+#tabs button.on{background:var(--panel-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+#tabs button.on svg{color:var(--accent)}
+#tabs .count{margin-left:auto;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:8px}
+.theme{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:2px}
+.theme button{flex:1;border:0;background:none;padding:4px 0;border-radius:6px;cursor:pointer;color:var(--muted);display:grid;place-items:center}
+.theme button svg{width:14px;height:14px}
+.theme button.on{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line-2)}
+.ext{font-size:12px;color:var(--muted);text-decoration:none;display:flex;align-items:center;gap:6px;padding:2px}
+.ext:hover{color:var(--ink)}
+
+.main{min-width:0}
+.topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;height:48px;padding:0 28px;border-bottom:1px solid var(--line);
+  background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(12px)}
+.crumb{font-weight:500;color:var(--ink)} .crumb span{color:var(--faint);font-weight:400}
+.status{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.content{padding:28px;max-width:1240px}
+
+h1{font-size:24px;font-weight:600;letter-spacing:-.022em;margin:0 0 4px}
+h2{font-size:13px;font-weight:600;margin:32px 0 10px;color:var(--ink);letter-spacing:-.005em}
+.sub{color:var(--muted);font-size:12px}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:22px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.kpi{padding:14px 16px;border-right:1px solid var(--line)}
+.kpi:last-child{border-right:0}
+.kpi .n{font-size:22px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--muted);font-size:12px;margin-top:2px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+ul.notes{list-style:none;margin:0;padding:0}
+ul.notes li{position:relative;padding:9px 0 9px 22px;border-top:1px solid var(--line);color:var(--ink-2)}
+ul.notes li:first-child{border-top:0;padding-top:2px}
+ul.notes li::before{content:"";position:absolute;left:4px;top:15px;width:6px;height:6px;border-radius:2px;background:var(--accent);opacity:.8}
+ul.notes li:first-child::before{top:8px}
+
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-th{font-size:12px;color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--card);cursor:pointer}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:11.5px;color:var(--muted);font-weight:500;position:sticky;top:0;background:var(--panel);cursor:pointer;user-select:none}
+th:hover{color:var(--ink)}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:var(--hover)}
 tr:last-child td{border-bottom:0}
+td{color:var(--ink-2)}
 td.num,th.num{text-align:right}
-td.reason{white-space:normal;min-width:220px;color:var(--muted);font-size:13px}
-.sym{font-weight:700}
-a.tv{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}
-a.tv:hover{color:var(--b);border-bottom-color:var(--b)}
-.pat{font-family:ui-monospace,Menlo,monospace;letter-spacing:1px;color:var(--b)}
-.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
-.tA{background:var(--a-bg);color:var(--a)}.tB{background:var(--b-bg);color:var(--b)}
-.tC{background:var(--c-bg);color:var(--c)}.tWatch{background:var(--w-bg);color:var(--w)}
-.neg{color:var(--neg)}.pos{color:var(--a)}
-.tierhead{display:flex;gap:10px;align-items:baseline;margin:22px 0 8px}
-.tierhead h3{margin:0;font-size:15px}.tierhead p{margin:0;color:var(--muted);font-size:13px}
-.chart{display:flex;align-items:flex-end;gap:2px;height:140px;padding-top:8px}
-.chart div{flex:1;background:var(--bar2);border-radius:3px 3px 0 0;min-width:3px;position:relative}
+td.reason{white-space:normal;min-width:240px;color:var(--muted);font-size:12px}
+.sym{font-weight:500;color:var(--ink)}
+a.tv{text-decoration:none;color:var(--ink);font-weight:500}
+a.tv:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.pat{font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:1px;color:var(--accent);font-size:12px}
+.tag{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:500;border:1px solid transparent}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.tA{background:var(--green-soft);color:var(--green)}.tB{background:var(--blue-soft);color:var(--blue)}
+.tC{background:var(--amber-soft);color:var(--amber)}.tWatch{background:var(--gray-soft);color:var(--muted)}
+.neg{color:var(--red)}.pos{color:var(--green)}
+.pts{display:inline-block;min-width:26px;text-align:center;padding:0 6px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:12px}
+.tierhead{display:flex;gap:10px;align-items:center;margin:30px 0 4px}
+.tierhead h3{margin:0;font-size:13px;font-weight:600}
+.tierhead .n{color:var(--faint);font-weight:500}
+.tierdesc{margin:0 0 10px;color:var(--muted);font-size:12px}
+
+.chart{display:flex;align-items:flex-end;gap:3px;height:150px;padding-top:8px}
+.chart div{flex:1;background:var(--bar2);border-radius:3px 3px 1px 1px;min-width:3px;position:relative;transition:background .12s}
+.chart div:hover{background:var(--bar)}
 .chart div.last{background:var(--bar)}
-.chart div:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:11px;padding:2px 6px;border-radius:4px;white-space:nowrap}
-.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:4px}
-.heat td.h{text-align:center;min-width:42px}
-input[type=search]{width:100%;max-width:320px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+.chart div:hover::after{content:attr(data-t);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--panel-2);color:var(--ink);border:1px solid var(--line-2);font-size:11px;padding:3px 7px;border-radius:6px;white-space:nowrap;z-index:2}
+.axis{display:flex;justify-content:space-between;color:var(--faint);font-size:11px;margin-top:6px}
+.heat td.h{text-align:center;min-width:44px;color:var(--ink)}
+input[type=search]{width:100%;max-width:320px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;outline:none}
+input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .hide{display:none}
-.warn{border:1px solid color-mix(in srgb, var(--c) 35%, transparent);padding:10px 14px;background:var(--c-bg);border-radius:8px;font-size:13px;margin-top:16px}
-pre{white-space:pre-wrap;font-size:12px;color:var(--muted)}
+.warn{border:1px solid var(--line);padding:10px 14px;background:var(--panel);border-radius:10px;font-size:12px;margin-top:32px;color:var(--muted)}
+pre{white-space:pre-wrap;font-size:12px;color:var(--muted);margin:0;font-family:ui-monospace,"SF Mono",Menlo,monospace}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;background:var(--card)}
+.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;background:var(--panel)}
+::selection{background:var(--accent-soft)}
+
+/* mobile: sidebar becomes a top bar with scrollable tabs */
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{position:sticky;top:0;z-index:6;height:auto;flex-direction:row;align-items:center;gap:8px;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px;overflow-x:auto;
+    background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px)}
+  .brand{padding:0 6px 0 0}.brand b{display:none}
+  .navlabel,.ext,.topbar{display:none}
+  #tabs{flex-direction:row}
+  #tabs button{white-space:nowrap;padding:5px 9px}
+  #tabs .count{display:none}
+  .side-foot{margin:0 0 0 auto;padding:0}
+  .content{padding:18px 16px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .kpi{border-bottom:1px solid var(--line)}
+  .kpi:nth-child(2n){border-right:0}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>Pivot Scanner</h1>
-      <div class="sub" id="meta">Loading…</div>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 12 12" fill="none"><path d="M1 9l3-3 2 2 5-5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <b>Pivot Scanner</b>
     </div>
-    <a class="sub" href="https://chartink.com/screener/richroad-pivot-points-weekly-scan" target="_blank" rel="noopener">Chartink screener ↗</a>
-  </header>
+    <div class="navlabel">Signals</div>
+    <nav id="tabs">
+      <button data-t="buy" class="on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 1.5l1.9 4 4.3.5-3.2 2.9.9 4.3L8 11l-3.9 2.2.9-4.3L1.8 6l4.3-.5z"/></svg>Buy shortlist<span class="count" id="c-buy"></span></button>
+      <button data-t="rep"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5h9l-2-2M13 11H4l2 2"/></svg>Repeaters</button>
+      <button data-t="new"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="5.5"/><path d="M8 5.5v5M5.5 8h5"/></svg>New this week<span class="count" id="c-new"></span></button>
+      <button data-t="all"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>All stocks<span class="count" id="c-all"></span></button>
+      <div class="navlabel">Market</div>
+      <button data-t="sec"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>Sectors</button>
+      <button data-t="breadth"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 13V8M6.5 13V4M10 13V7M13.5 13V2.5"/></svg>Breadth</button>
+      <button data-t="perf"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 12l4-4 3 3 5-6"/></svg>Performance</button>
+      <button data-t="rules"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>Rules</button>
+    </nav>
+    <div class="side-foot">
+      <div class="theme" role="group" aria-label="Theme">
+        <button data-theme="light" title="Light"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></svg></button>
+        <button data-theme="system" title="System"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5.5 14h5"/></svg></button>
+        <button data-theme="dark" title="Dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13.5 9.5A6 6 0 016.5 2.5a6 6 0 107 7z"/></svg></button>
+      </div>
+      <a class="ext" href="https://chartink.com/screener/richroad-pivot-points-weekly-scan" target="_blank" rel="noopener">Chartink screener ↗</a>
+    </div>
+  </aside>
 
-  <div class="kpis" id="kpis"></div>
+  <main class="main">
+    <div class="topbar">
+      <div class="crumb" id="crumb">Buy shortlist</div>
+      <div class="status"><span class="dot"></span><span id="updated">Loading…</span></div>
+    </div>
+    <div class="content">
+      <h1 id="title">This week</h1>
+      <div class="sub" id="meta">Loading…</div>
+      <div class="kpis" id="kpis"></div>
 
-  <h2>What the scan is saying</h2>
-  <div class="card"><ul class="notes" id="notes"></ul></div>
+      <h2>What the scan is saying</h2>
+      <div class="card"><ul class="notes" id="notes"></ul></div>
 
-  <nav id="tabs">
-    <button data-t="buy" class="on">Buy shortlist</button>
-    <button data-t="rep">Repeaters</button>
-    <button data-t="new">New this week</button>
-    <button data-t="sec">Sectors</button>
-    <button data-t="breadth">Breadth</button>
-    <button data-t="perf">Performance</button>
-    <button data-t="all">All stocks</button>
-    <button data-t="rules">Rules</button>
-  </nav>
+      <section id="t-buy"></section>
+      <section id="t-rep" class="hide"></section>
+      <section id="t-new" class="hide"></section>
+      <section id="t-sec" class="hide"></section>
+      <section id="t-breadth" class="hide"></section>
+      <section id="t-perf" class="hide"></section>
+      <section id="t-all" class="hide"></section>
+      <section id="t-rules" class="hide"></section>
 
-  <section id="t-buy"></section>
-  <section id="t-rep" class="hide"></section>
-  <section id="t-new" class="hide"></section>
-  <section id="t-sec" class="hide"></section>
-  <section id="t-breadth" class="hide"></section>
-  <section id="t-perf" class="hide"></section>
-  <section id="t-all" class="hide"></section>
-  <section id="t-rules" class="hide"></section>
-
-  <div class="warn">These are rule-based signals from the scan, not financial advice. Signals rarely last two weeks in a row, so always use a stop-loss (the Stop column: weekly S1, or 8% below the close if S1 is further away than that).</div>
+      <div class="warn">Rule-based signals from the scan, not financial advice. Signals rarely last two weeks in a row, so always use a stop-loss (the Stop column: weekly S1, or 8% below the close if S1 is further away than that).</div>
+    </div>
+  </main>
 </div>
 
 <script>
@@ -122,7 +246,7 @@ function stockTable(rows, opts = {}) {
     ['Last 8 wks', r => `<span class="pat" title="oldest → newest">${esc(r.pattern)}</span>`, 'pattern'],
     ['Weeks', r => r.weeks, 'weeks', 1],
     ['Months', r => r.months, 'months', 1],
-    ['Points', r => r.points == null ? '–' : `<b>${r.points > 0 ? '+' : ''}${r.points}</b>`, 'points', 1],
+    ['Points', r => r.points == null ? '–' : `<span class="pts">${r.points > 0 ? '+' : ''}${r.points}</span>`, 'points', 1],
     ['Week %', r => pct(r.wk_ret), 'wk_ret', 1],
     ...(px ? [
       ['Close', r => fmt(r.close, 1), 'close', 1],
@@ -161,7 +285,11 @@ const tierInfo = {
 
 function render() {
   const b = D.breadth;
-  $('#meta').textContent = `Week of ${date(D.current_week)} · data ${date(D.data_from)} to ${date(D.data_to)} · updated ${new Date(D.generated_at).toLocaleString('en-IN')}`;
+  $('#title').textContent = `Week of ${date(D.current_week)}`;
+  $('#meta').textContent = `${D.symbols_count} stocks tracked · data ${date(D.data_from)} to ${date(D.data_to)}`;
+  $('#updated').textContent = 'Updated ' + new Date(D.generated_at).toLocaleString('en-IN', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+  $('#c-buy').textContent = D.shortlist.A.length; $('#c-new').textContent = D.new_entries.length;
+  $('#c-all').textContent = D.shortlist.A.length + D.shortlist.B.length + D.shortlist.C.length + D.watch.length;
   const nA = D.shortlist.A.length, nB = D.shortlist.B.length, nC = D.shortlist.C.length;
   $('#kpis').innerHTML = [
     [b.latest, `stocks this week (avg ${fmt(b.average)})`],
@@ -169,13 +297,13 @@ function render() {
     [`${fmt(b.cap_share_now.Largecap)}%`, `Largecap share (avg ${fmt(b.cap_share_avg.Largecap)}%)`],
     [nA, 'Tier A (3+ points)'], [nB + nC, 'Tier B + C'],
     [b.carried_over, 'carried over from last week'],
-  ].map(([n,l]) => `<div class="card kpi"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+  ].map(([n,l]) => `<div class="kpi"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
   $('#notes').innerHTML = D.insights.map(n => `<li>${esc(n)}</li>`).join('');
 
   // Buy
   $('#t-buy').innerHTML = ['A','B','C'].map(t => `
-    <div class="tierhead"><span class="tag t${t}">${t}</span><h3>${tierInfo[t][0]} (${D.shortlist[t].length})</h3></div>
-    <p class="sub" style="margin:0 0 8px">${tierInfo[t][1]}</p>
+    <div class="tierhead"><span class="tag t${t}">${t}</span><h3>${tierInfo[t][0]} <span class="n">${D.shortlist[t].length}</span></h3></div>
+    <p class="tierdesc">${tierInfo[t][1]}</p>
     ${stockTable(D.shortlist[t], {reason:1})}`).join('') +
     (D.etfs_now.length ? `<h2>Index ETFs triggered (market signal, not a buy)</h2><div class="chips">${D.etfs_now.map(e=>`<span class="chip">${tv(e)}</span>`).join('')}</div>` : '') +
     `<h2>Watch: rest of this week's list (${D.watch.length})</h2>${stockTable(D.watch, {reason:1})}`;
@@ -248,12 +376,30 @@ function render() {
 }
 
 $('#tabs').onclick = e => {
-  const t = e.target.dataset.t; if (!t) return;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  const btn = e.target.closest('button'); if (!btn) return;
+  const t = btn.dataset.t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === btn));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('hide', s.id !== 't-' + t));
+  $('#crumb').textContent = btn.textContent.replace(/\d+$/, '').trim();
+  try { localStorage.setItem('tab', t); } catch (e) {}
 };
 
-fetch('insights.json', {cache: 'no-store'}).then(r => r.json()).then(d => { D = d; render(); })
+// Theme: light / system / dark, remembered per browser.
+function setTheme(mode) {
+  if (mode === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = mode;
+  document.querySelectorAll('.theme button').forEach(b => b.classList.toggle('on', b.dataset.theme === mode));
+  try { localStorage.setItem('theme', mode); } catch (e) {}
+}
+document.querySelector('.theme').onclick = e => { const b = e.target.closest('button'); if (b) setTheme(b.dataset.theme); };
+let savedTheme = 'system'; try { savedTheme = localStorage.getItem('theme') || 'system'; } catch (e) {}
+setTheme(savedTheme);
+
+fetch('insights.json', {cache: 'no-store'}).then(r => r.json()).then(d => {
+  D = d; render();
+  let tab = null; try { tab = localStorage.getItem('tab'); } catch (e) {}
+  const btn = tab && document.querySelector(`#tabs button[data-t="${tab}"]`); if (btn) btn.click();
+})
   .catch(e => $('#meta').textContent = 'Could not load insights.json: ' + e);
 </script>
 </body>
