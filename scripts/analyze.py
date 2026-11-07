@@ -18,7 +18,8 @@ Index ETFs are reported as a market-breadth signal, never as buys.
 
 Prices (optional, via Yahoo Finance) add: last close, weekly pivot levels
 (entry/stop/target), and forward returns of past signals so the rules can be
-judged on results.
+judged on results. Backtest entry = close of the LAST trading day of the
+signal week (the weekly candle is only final then), exit after 5/10/20 days.
 """
 from __future__ import annotations
 
@@ -204,8 +205,12 @@ def forward_returns(df: pd.DataFrame, prices: dict, weeks: list) -> dict | None:
         px = prices.get(r.Symbol)
         if px is None or is_etf(r.Symbol, r.Sector):
             continue
-        idx = px.index.searchsorted(r.Date)
-        if idx >= len(px):
+        # Weekly signals are computed from the whole week's candle, so the
+        # signal is only known once the week closes. Enter at the close of the
+        # last trading day of the signal week (no look-ahead).
+        week_end = r.Week + pd.Timedelta(days=6)
+        idx = px.index.searchsorted(week_end, side="right") - 1
+        if idx < 0 or px.index[idx] < r.Week or idx >= len(px) - 1:
             continue
         entry = px["Close"].iloc[idx]
         k = wi[r.Week]
@@ -306,8 +311,9 @@ def main() -> None:
                 stop = lv["S1"] if d["close"] > lv["S1"] else lv["S2"]
                 d.update({"pivot": lv["P"], "r1": lv["R1"], "r2": lv["R2"], "s1": stop})
                 d["stop_pct"] = (stop / d["close"] - 1) * 100
-                d["target_pct"] = (lv["R1"] / d["close"] - 1) * 100 if lv["R1"] > d["close"] \
-                    else (lv["R2"] / d["close"] - 1) * 100
+                tgt = next((x for x in (lv["R1"], lv["R2"]) if x > d["close"]), None)
+                d["target_pct"] = (tgt / d["close"] - 1) * 100 if tgt else None
+                d["extended"] = tgt is None  # already above R2: don't chase
         if perf is not None and sym in perf["per_stock"].index:
             ps = perf["per_stock"].loc[sym]
             d["past_avg_2w"] = ps["mean"]

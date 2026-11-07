@@ -122,7 +122,7 @@ function stockTable(rows, opts = {}) {
       ['Close', r => fmt(r.close, 1), 'close', 1],
       ['Pivot', r => fmt(r.pivot, 1), 'pivot', 1],
       ['Stop', r => r.s1 ? `${fmt(r.s1,1)} <span class="sub">${pct(r.stop_pct)}</span>` : '–', 's1', 1],
-      ['Target', r => r.target_pct != null ? pct(r.target_pct) : '–', 'target_pct', 1],
+      ['Target', r => r.extended ? '<span class="sub">above R2, don\'t chase</span>' : r.target_pct != null ? pct(r.target_pct) : '–', 'target_pct', 1],
       ['Past 2w avg', r => r.past_avg_2w != null ? `${pct(r.past_avg_2w)} <span class="sub">(${fmt(r.past_win_2w)}% win, n=${r.past_signals})</span>` : '–', 'past_avg_2w', 1],
     ] : []),
     ['First seen', r => date(r.first_seen), 'first_seen'],
@@ -217,7 +217,7 @@ function render() {
   const P = D.performance;
   $('#t-perf').innerHTML = P ? `
     <h2>How past signals performed</h2>
-    <p class="sub">Entry is the close on the first day a stock appeared in a given week. Returns are measured 1, 2 and 4 weeks (5, 10, 20 trading days) later. Win means the return was above 0.</p>
+    <p class="sub">Entry is the close on the last trading day of the signal week, because the weekly candle is only final then. Returns are measured 1, 2 and 4 weeks (5, 10, 20 trading days) later. Win means the return was above 0.</p>
     <div class="tbl"><table><thead><tr><th>Group</th><th class="num">Signals</th><th class="num">1w avg</th><th class="num">1w win</th><th class="num">2w avg</th><th class="num">2w win</th><th class="num">4w avg</th><th class="num">4w win</th></tr></thead><tbody>
     ${Object.entries(P).map(([k,g]) => `<tr><td class="sym">${esc(k)}</td><td class="num">${g.signals}</td>
       <td class="num">${pct(g.avg_r1w)}</td><td class="num">${fmt(g.win_r1w)}%</td>
