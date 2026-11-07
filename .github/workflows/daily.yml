@@ -1,0 +1,75 @@
+name: Daily scan
+
+on:
+  schedule:
+    # 10:45 UTC = 4:15 PM IST, Monday to Friday (after market close)
+    - cron: "45 10 * * 1-5"
+  workflow_dispatch: {}      # "Run workflow" button in the Actions tab
+  push:
+    paths: ["data/inbox/**"] # re-run when you upload a CSV by hand
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          pip install -r requirements.txt
+
+      - name: Download CSV from Chartink
+        id: download
+        continue-on-error: true
+        run: node scripts/download_chartink.mjs
+
+      - name: Merge into history
+        run: python scripts/ingest.py
+
+      - name: Analyse
+        run: python scripts/analyze.py
+
+      - name: Upload debug screenshot if the download failed
+        if: steps.download.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: chartink-debug
+          path: debug-*.png
+          if-no-files-found: ignore
+
+      - name: Commit results
+        run: |
+          git config user.name "pivot-scanner-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data public
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Daily scan $(date -u +%Y-%m-%d)"
+            git push
+          fi
+
+      - name: Fail loudly if Chartink download failed
+        if: steps.download.outcome == 'failure'
+        run: |
+          echo "::error::Chartink download failed. The dashboard was rebuilt from existing data. Drop a CSV into data/inbox/ to update manually."
+          exit 1

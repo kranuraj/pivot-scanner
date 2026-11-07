@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pivot Scanner</title>
+<style>
+:root{
+  --bg:#f6f5f2;--card:#fff;--ink:#1b1b1f;--muted:#6b6b75;--line:#e6e4df;
+  --a:#0f8a5f;--a-bg:#e3f4ec;--b:#2f5fd0;--b-bg:#e6edfb;--c:#a8640c;--c-bg:#fbf0dd;
+  --w:#6b6b75;--w-bg:#efeee9;--bar:#2f5fd0;--bar2:#9db3ea;--neg:#c23b3b;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121216;--card:#1b1b21;--ink:#ececf1;--muted:#9a9aa6;--line:#2b2b33;
+  --a:#43c58f;--a-bg:#16332a;--b:#7aa0ff;--b-bg:#1c2741;--c:#e3a548;--c-bg:#3a2a12;
+  --w:#9a9aa6;--w-bg:#24242b;--bar:#7aa0ff;--bar2:#34466f;--neg:#ff7b7b;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+h1{font-size:22px;margin:0}
+.sub{color:var(--muted);font-size:13px}
+h2{font-size:16px;margin:28px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:16px}
+.kpi .n{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--muted);font-size:12px}
+ul.notes{margin:0;padding-left:18px}ul.notes li{margin:6px 0}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:24px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
+nav button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--card);cursor:pointer}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+td.reason{white-space:normal;min-width:220px;color:var(--muted);font-size:13px}
+.sym{font-weight:700}
+.pat{font-family:ui-monospace,Menlo,monospace;letter-spacing:1px;color:var(--b)}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.tA{background:var(--a-bg);color:var(--a)}.tB{background:var(--b-bg);color:var(--b)}
+.tC{background:var(--c-bg);color:var(--c)}.tWatch{background:var(--w-bg);color:var(--w)}
+.neg{color:var(--neg)}.pos{color:var(--a)}
+.tierhead{display:flex;gap:10px;align-items:baseline;margin:22px 0 8px}
+.tierhead h3{margin:0;font-size:15px}.tierhead p{margin:0;color:var(--muted);font-size:13px}
+.chart{display:flex;align-items:flex-end;gap:2px;height:140px;padding-top:8px}
+.chart div{flex:1;background:var(--bar2);border-radius:3px 3px 0 0;min-width:3px;position:relative}
+.chart div.last{background:var(--bar)}
+.chart div:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:11px;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:4px}
+.heat td.h{text-align:center;min-width:42px}
+input[type=search]{width:100%;max-width:320px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+.hide{display:none}
+.warn{border:1px solid color-mix(in srgb, var(--c) 35%, transparent);padding:10px 14px;background:var(--c-bg);border-radius:8px;font-size:13px;margin-top:16px}
+pre{white-space:pre-wrap;font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;background:var(--card)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>RichRoad Pivot Scanner</h1>
+      <div class="sub" id="meta">Loading…</div>
+    </div>
+    <a class="sub" href="https://chartink.com/screener/richroad-pivot-points-weekly-scan" target="_blank" rel="noopener">Chartink screener ↗</a>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <h2>What the scan is saying</h2>
+  <div class="card"><ul class="notes" id="notes"></ul></div>
+
+  <nav id="tabs">
+    <button data-t="buy" class="on">Buy shortlist</button>
+    <button data-t="rep">Repeaters</button>
+    <button data-t="new">New this week</button>
+    <button data-t="sec">Sectors</button>
+    <button data-t="breadth">Breadth</button>
+    <button data-t="perf">Performance</button>
+    <button data-t="all">All stocks</button>
+    <button data-t="rules">Rules</button>
+  </nav>
+
+  <section id="t-buy"></section>
+  <section id="t-rep" class="hide"></section>
+  <section id="t-new" class="hide"></section>
+  <section id="t-sec" class="hide"></section>
+  <section id="t-breadth" class="hide"></section>
+  <section id="t-perf" class="hide"></section>
+  <section id="t-all" class="hide"></section>
+  <section id="t-rules" class="hide"></section>
+
+  <div class="warn">These are rule-based signals from the scan, not financial advice. Signals rarely last two weeks in a row, so always use a stop-loss (the Stop column: weekly S1, or S2 if price is already below S1).</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (v, d=0) => v == null ? '–' : Number(v).toLocaleString('en-IN', {maximumFractionDigits:d, minimumFractionDigits:d});
+const pct = v => v == null ? '–' : `<span class="${v<0?'neg':'pos'}">${v>0?'+':''}${fmt(v,1)}%</span>`;
+const date = s => s ? new Date(s).toLocaleDateString('en-IN', {day:'numeric', month:'short'}) : '–';
+
+let D;
+
+function stockTable(rows, opts = {}) {
+  if (!rows || !rows.length) return '<div class="card sub">None.</div>';
+  const px = D.prices_available;
+  const cols = [
+    ['Stock', r => `<span class="sym">${esc(r.symbol)}</span>`, 'symbol'],
+    ...(opts.tier ? [['Tier', r => r.tier ? `<span class="tag t${r.tier}">${r.tier}</span>` : '', 'tier']] : []),
+    ['Cap', r => esc(r.cap), 'cap'],
+    ['Sector', r => esc(r.sector), 'sector'],
+    ['Last 8 wks', r => `<span class="pat" title="oldest → newest">${esc(r.pattern)}</span>`, 'pattern'],
+    ['Weeks', r => r.weeks, 'weeks', 1],
+    ['Months', r => r.months, 'months', 1],
+    ['Score', r => fmt(r.score, 1), 'score', 1],
+    ...(px ? [
+      ['Close', r => fmt(r.close, 1), 'close', 1],
+      ['Pivot', r => fmt(r.pivot, 1), 'pivot', 1],
+      ['Stop', r => r.s1 ? `${fmt(r.s1,1)} <span class="sub">${pct(r.stop_pct)}</span>` : '–', 's1', 1],
+      ['Target', r => r.target_pct != null ? pct(r.target_pct) : '–', 'target_pct', 1],
+      ['Past 2w avg', r => r.past_avg_2w != null ? `${pct(r.past_avg_2w)} <span class="sub">(${fmt(r.past_win_2w)}% win, n=${r.past_signals})</span>` : '–', 'past_avg_2w', 1],
+    ] : []),
+    ['First seen', r => date(r.first_seen), 'first_seen'],
+    ...(opts.reason ? [['Why', r => esc(r.reason), 'reason', 0, 'reason']] : []),
+  ];
+  const id = 't' + Math.random().toString(36).slice(2);
+  const html = `<div class="tbl"><table id="${id}"><thead><tr>${cols.map((c,i) =>
+    `<th data-i="${i}" class="${c[3]?'num':''}">${c[0]}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
+  setTimeout(() => {
+    const t = document.getElementById(id); if (!t) return;
+    let data = rows.slice(), sortI = -1, dir = 1;
+    const draw = () => t.tBodies[0].innerHTML = data.map(r => `<tr>${cols.map(c =>
+      `<td class="${c[3]?'num':''} ${c[4]||''}">${c[1](r)}</td>`).join('')}</tr>`).join('');
+    t.tHead.onclick = e => {
+      const i = +e.target.closest('th')?.dataset.i; if (isNaN(i)) return;
+      dir = sortI === i ? -dir : (cols[i][3] ? -1 : 1); sortI = i; const k = cols[i][2];
+      data.sort((a,b) => (a[k] ?? -1e9) > (b[k] ?? -1e9) ? dir : (a[k] ?? -1e9) < (b[k] ?? -1e9) ? -dir : 0);
+      draw();
+    };
+    draw();
+  });
+  return html;
+}
+
+const tierInfo = {
+  A: ['Tier A: strong repeaters', 'In the scan both of the last 2 weeks, or 2 of the last 4 weeks with a long history. Highest conviction.'],
+  B: ['Tier B: sector clusters', 'Its sector has 3+ stocks triggering this week, and the stock also hit 2+ of the last 8 weeks.'],
+  C: ['Tier C: fresh Largecap breakouts', 'First appearance ever. Wait for a retest of the pivot before entering.'],
+};
+
+function render() {
+  const b = D.breadth;
+  $('#meta').textContent = `Week of ${date(D.current_week)} · data ${date(D.data_from)} to ${date(D.data_to)} · updated ${new Date(D.generated_at).toLocaleString('en-IN')}`;
+  const nA = D.shortlist.A.length, nB = D.shortlist.B.length, nC = D.shortlist.C.length;
+  $('#kpis').innerHTML = [
+    [b.latest, `stocks this week (avg ${fmt(b.average)})`],
+    [`#${b.rank}`, `broadest of ${D.weeks_count} weeks`],
+    [`${fmt(b.cap_share_now.Largecap)}%`, `Largecap share (avg ${fmt(b.cap_share_avg.Largecap)}%)`],
+    [nA, 'Tier A buys'], [nB + nC, 'Tier B + C'],
+    [b.carried_over, 'carried over from last week'],
+  ].map(([n,l]) => `<div class="card kpi"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+  $('#notes').innerHTML = D.insights.map(n => `<li>${esc(n)}</li>`).join('');
+
+  // Buy
+  $('#t-buy').innerHTML = ['A','B','C'].map(t => `
+    <div class="tierhead"><span class="tag t${t}">${t}</span><h3>${tierInfo[t][0]} (${D.shortlist[t].length})</h3></div>
+    <p class="sub" style="margin:0 0 8px">${tierInfo[t][1]}</p>
+    ${stockTable(D.shortlist[t], {reason:1})}`).join('') +
+    (D.etfs_now.length ? `<h2>Index ETFs triggered (market signal, not a buy)</h2><div class="chips">${D.etfs_now.map(e=>`<span class="chip">${esc(e)}</span>`).join('')}</div>` : '') +
+    `<h2>Watch: rest of this week's list (${D.watch.length})</h2>${stockTable(D.watch, {reason:1})}`;
+
+  // Repeaters
+  const R = D.repeaters;
+  $('#t-rep').innerHTML = `
+    <h2>In both of the last 2 weeks (${R.both_last_2.length})</h2>${stockTable(R.both_last_2, {tier:1})}
+    <h2>2+ hits in the last 4 weeks (${R.two_of_last_4.length})</h2>${stockTable(R.two_of_last_4, {tier:1})}
+    <h2>3+ hits in the last 8 weeks (${R.three_of_last_8.length})</h2>${stockTable(R.three_of_last_8, {tier:1})}
+    <h2>Top long-term repeaters not in this week's scan (watchlist)</h2>${stockTable(D.long_term_not_now)}`;
+
+  // New
+  $('#t-new').innerHTML = `<h2>First appearance ever (${D.new_entries.length})</h2>${stockTable(D.new_entries, {tier:1})}`;
+
+  // Sectors
+  const S = D.sectors;
+  const max = Math.max(...S.rows.flatMap(r => r.months), 1);
+  $('#t-sec').innerHTML = `
+    <h2>Sector clusters this week</h2>
+    <div class="tbl"><table><thead><tr><th>Sector</th><th class="num">Now</th><th>Stocks</th></tr></thead><tbody>
+    ${S.clusters.map(r => `<tr><td class="sym">${esc(r.sector)}</td><td class="num">${r.now}</td><td class="reason">${r.names_now.map(esc).join(', ')}</td></tr>`).join('')}
+    </tbody></table></div>
+    <h2>Stocks per sector by month (darker = more)</h2>
+    <div class="tbl heat"><table><thead><tr><th>Sector</th><th class="num">This wk</th><th class="num">Last 4w</th><th class="num">Prior 4w</th>
+    ${S.months.map(m => `<th class="num">${new Date(m+'-01').toLocaleDateString('en-IN',{month:'short'})}</th>`).join('')}</tr></thead><tbody>
+    ${S.rows.map(r => `<tr><td>${esc(r.sector)}</td><td class="num">${r.now||''}</td>
+      <td class="num ${r.last4>r.prior4?'pos':r.last4<r.prior4?'neg':''}">${r.last4}</td><td class="num">${r.prior4}</td>
+      ${r.months.map(v => `<td class="h" style="background:color-mix(in srgb, var(--bar) ${Math.round(v/max*85)}%, transparent)">${v||''}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>`;
+
+  // Breadth
+  const W = b.weeks, mx = Math.max(...W.map(w => w.total));
+  $('#t-breadth').innerHTML = `
+    <h2>Stocks in the scan each week</h2>
+    <div class="card"><div class="chart">${W.map((w,i) =>
+      `<div class="${i===W.length-1?'last':''}" style="height:${w.total/mx*100}%" data-t="${date(w.week)}: ${w.total}"></div>`).join('')}</div>
+      <div class="axis"><span>${date(W[0].week)}</span><span>${date(W[W.length-1].week)}</span></div>
+      <p class="sub">A wide week means many stocks crossed their weekly pivot together: a broad market move. Narrow weeks mean the move is limited to a few names.</p></div>
+    <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Week</th><th class="num">Total</th><th class="num">Largecap</th><th class="num">Midcap</th><th class="num">Smallcap</th></tr></thead><tbody>
+    ${W.slice().reverse().map(w => `<tr><td>${date(w.week)}</td><td class="num">${w.total}</td><td class="num">${w.Largecap}</td><td class="num">${w.Midcap}</td><td class="num">${w.Smallcap}</td></tr>`).join('')}
+    </tbody></table></div>`;
+
+  // Performance
+  const P = D.performance;
+  $('#t-perf').innerHTML = P ? `
+    <h2>How past signals performed</h2>
+    <p class="sub">Entry is the close on the first day a stock appeared in a given week. Returns are measured 1, 2 and 4 weeks (5, 10, 20 trading days) later. Win means the return was above 0.</p>
+    <div class="tbl"><table><thead><tr><th>Group</th><th class="num">Signals</th><th class="num">1w avg</th><th class="num">1w win</th><th class="num">2w avg</th><th class="num">2w win</th><th class="num">4w avg</th><th class="num">4w win</th></tr></thead><tbody>
+    ${Object.entries(P).map(([k,g]) => `<tr><td class="sym">${esc(k)}</td><td class="num">${g.signals}</td>
+      <td class="num">${pct(g.avg_r1w)}</td><td class="num">${fmt(g.win_r1w)}%</td>
+      <td class="num">${pct(g.avg_r2w)}</td><td class="num">${fmt(g.win_r2w)}%</td>
+      <td class="num">${pct(g.avg_r4w)}</td><td class="num">${fmt(g.win_r4w)}%</td></tr>`).join('')}
+    </tbody></table></div>` :
+    `<div class="card sub" style="margin-top:16px">Price data wasn't available on the last run, so there are no performance numbers yet. They appear automatically once the daily job can reach Yahoo Finance.</div>`;
+
+  // All
+  const all = [...D.shortlist.A, ...D.shortlist.B, ...D.shortlist.C, ...D.watch];
+  $('#t-all').innerHTML = `<h2>Everything in this week's scan (${all.length})</h2>
+    <input type="search" id="q" placeholder="Filter by stock or sector"><div id="allt" style="margin-top:10px"></div>`;
+  const drawAll = q => $('#allt').innerHTML = stockTable(all.filter(r =>
+    !q || (r.symbol + ' ' + r.sector).toLowerCase().includes(q.toLowerCase())), {tier:1, reason:1});
+  drawAll(''); $('#q').oninput = e => drawAll(e.target.value);
+
+  $('#t-rules').innerHTML = `<h2>How the scoring works</h2><div class="card"><pre>${esc(D.rules)}</pre></div>`;
+}
+
+$('#tabs').onclick = e => {
+  const t = e.target.dataset.t; if (!t) return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('hide', s.id !== 't-' + t));
+};
+
+fetch('insights.json', {cache: 'no-store'}).then(r => r.json()).then(d => { D = d; render(); })
+  .catch(e => $('#meta').textContent = 'Could not load insights.json: ' + e);
+</script>
+</body>
+</html>

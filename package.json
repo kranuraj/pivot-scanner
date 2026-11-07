@@ -1,0 +1,11 @@
+{
+  "name": "pivot-scanner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "download": "node scripts/download_chartink.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.48.2"
+  }
+}
