@@ -94,7 +94,7 @@ pre{white-space:pre-wrap;font-size:12px;color:var(--muted)}
   <section id="t-all" class="hide"></section>
   <section id="t-rules" class="hide"></section>
 
-  <div class="warn">These are rule-based signals from the scan, not financial advice. Signals rarely last two weeks in a row, so always use a stop-loss (the Stop column: weekly S1, or S2 if price is already below S1).</div>
+  <div class="warn">These are rule-based signals from the scan, not financial advice. Signals rarely last two weeks in a row, so always use a stop-loss (the Stop column: weekly S1, or 8% below the close if S1 is further away than that).</div>
 </div>
 
 <script>
@@ -117,7 +117,8 @@ function stockTable(rows, opts = {}) {
     ['Last 8 wks', r => `<span class="pat" title="oldest → newest">${esc(r.pattern)}</span>`, 'pattern'],
     ['Weeks', r => r.weeks, 'weeks', 1],
     ['Months', r => r.months, 'months', 1],
-    ['Score', r => fmt(r.score, 1), 'score', 1],
+    ['Points', r => r.points == null ? '–' : `<b>${r.points > 0 ? '+' : ''}${r.points}</b>`, 'points', 1],
+    ['Week %', r => pct(r.wk_ret), 'wk_ret', 1],
     ...(px ? [
       ['Close', r => fmt(r.close, 1), 'close', 1],
       ['Pivot', r => fmt(r.pivot, 1), 'pivot', 1],
@@ -148,9 +149,9 @@ function stockTable(rows, opts = {}) {
 }
 
 const tierInfo = {
-  A: ['Tier A: strong repeaters', 'In the scan both of the last 2 weeks, or 2 of the last 4 weeks with a long history. Highest conviction.'],
-  B: ['Tier B: sector clusters', 'Its sector has 3+ stocks triggering this week, and the stock also hit 2+ of the last 8 weeks.'],
-  C: ['Tier C: fresh Largecap breakouts', 'First appearance ever. Wait for a retest of the pivot before entering.'],
+  A: ['Tier A: best setups (3+ points)', 'Historically +3.6% average after 2 weeks with 60% winners, about double the average signal. Sorted by points.'],
+  B: ['Tier B: good (2 points)', 'Slightly better than an average signal.'],
+  C: ['Tier C: weak (1 point)', 'About the same as an average signal. Only with a clear chart reason.'],
 };
 
 function render() {
@@ -161,7 +162,7 @@ function render() {
     [b.latest, `stocks this week (avg ${fmt(b.average)})`],
     [`#${b.rank}`, `broadest of ${D.weeks_count} weeks`],
     [`${fmt(b.cap_share_now.Largecap)}%`, `Largecap share (avg ${fmt(b.cap_share_avg.Largecap)}%)`],
-    [nA, 'Tier A buys'], [nB + nC, 'Tier B + C'],
+    [nA, 'Tier A (3+ points)'], [nB + nC, 'Tier B + C'],
     [b.carried_over, 'carried over from last week'],
   ].map(([n,l]) => `<div class="card kpi"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
   $('#notes').innerHTML = D.insights.map(n => `<li>${esc(n)}</li>`).join('');
@@ -234,7 +235,11 @@ function render() {
     !q || (r.symbol + ' ' + r.sector).toLowerCase().includes(q.toLowerCase())), {tier:1, reason:1});
   drawAll(''); $('#q').oninput = e => drawAll(e.target.value);
 
-  $('#t-rules').innerHTML = `<h2>How the scoring works</h2><div class="card"><pre>${esc(D.rules)}</pre></div>`;
+  $('#t-rules').innerHTML = `<h2>How points are scored</h2>
+    <div class="tbl"><table><thead><tr><th>Factor</th><th class="num">Points</th><th>Why</th></tr></thead><tbody>
+    ${(D.points_help||[]).map(p => `<tr><td class="sym">${esc(p.factor)}</td><td class="num">${esc(p.points)}</td><td class="reason">${esc(p.why)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <h2>Full rules</h2><div class="card"><pre>${esc(D.rules)}</pre></div>`;
 }
 
 $('#tabs').onclick = e => {

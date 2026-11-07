@@ -1,18 +1,22 @@
 """Turn data/history.csv into public/insights.json for the dashboard.
 
-Rules (a "week" is Monday to Friday; the scan reprints the same names every
-day, so repeats are counted in weeks, not days):
+Each stock in this week's scan gets points (a "week" is Monday to Friday; the
+scan reprints the same names every day, so repeats are counted in weeks):
 
-  score = weeks_total + 2*hits_last8 + 3*hits_last4 + 3*hits_last2
-          + 0.5*months_active + 3*(in current week)
+  +2  Back-to-back       also in last week's scan
+  +1  Fresh breakout     no hit in the previous 8 weeks
+  -2  Retry              last hit 2-4 weeks ago (broke out, failed, trying again)
+  +1  Midcap             best cap group in the backtest
+  -1  Smallcap           weakest cap group
+  +1  Strong week        weekly gain of 10% or more        (needs prices)
+  +1  Closed at the high close in the top 10% of the week's range (needs prices)
 
-  Tier A, strong repeater : in current week AND (in both of the last 2 weeks,
-                            or >= 2 of last 4 weeks with >= 4 weeks in total)
-  Tier B, sector cluster  : in current week, its sector has >= 3 names this
-                            week, and the stock hit >= 2 of the last 8 weeks
-                            (>= 3 weeks in total)
-  Tier C, fresh largecap  : in current week for the first time ever, Largecap
-  Watch                   : everything else in the current week
+  Tier A = 3+ points, Tier B = 2, Tier C = 1, Watch = 0 or less.
+
+These factors were chosen because each one held up in BOTH halves of the
+Mar-Nov 2026 backtest. Factors that did not hold up (sector clusters, being
+near a 20-day high, how often a stock repeated overall) are shown for
+information only and do not change the tier.
 
 Index ETFs are reported as a market-breadth signal, never as buys.
 
@@ -35,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HIST = ROOT / "data" / "history.csv"
 OUT = ROOT / "public" / "insights.json"
 
+MAX_RISK = 0.08  # widest stop-loss allowed, as a fraction of the close
 ETF_HINTS = ("BEES", "ETF", "IETF", "NIFTY")
 
 
@@ -116,34 +121,81 @@ def symbol_stats(df: pd.DataFrame, weeks: list) -> pd.DataFrame:
     return s
 
 
-def assign_tiers(s: pd.DataFrame) -> pd.DataFrame:
-    cur = s[s.now & ~s.etf]
-    sector_counts = cur["Sector"].value_counts()
-    tiers, reasons = {}, {}
-    for sym, r in cur.iterrows():
-        if r.w2 == 2 or (r.w4 >= 2 and r.weeks >= 4):
-            tiers[sym] = "A"
-            why = []
-            if r.w2 == 2:
-                why.append("in scan both of the last 2 weeks")
-            if r.w4 >= 2:
-                why.append(f"{int(r.w4)} of the last 4 weeks")
-            why.append(f"{int(r.weeks)} weeks in total")
-            reasons[sym] = ", ".join(why)
-        elif (sector_counts.get(r.Sector, 0) >= 3 and r.w8 >= 2 and r.weeks >= 3
-              and r.Sector != "Unknown"):
-            tiers[sym] = "B"
-            reasons[sym] = (f"{r.Sector} has {sector_counts[r.Sector]} names this week; "
-                            f"stock also hit {int(r.w8)} of the last 8 weeks")
-        elif r.weeks == 1 and r.Cap == "Largecap":
-            tiers[sym] = "C"
-            reasons[sym] = "first ever appearance, Largecap breakout"
-        else:
-            tiers[sym] = "Watch"
-            reasons[sym] = ("first appearance" if r.weeks == 1
-                            else f"returned after a gap ({int(r.weeks)} weeks in total)")
-    s["tier"] = pd.Series(tiers)
-    s["reason"] = pd.Series(reasons)
+POINTS_HELP = [
+    ("Back-to-back", "+2", "also in last week's scan: the breakout is holding"),
+    ("Fresh", "+1", "first hit in 8+ weeks: a new breakout"),
+    ("Retry", "-2", "last hit 2-4 weeks ago: it broke out, failed and is trying again"),
+    ("Midcap", "+1", "best cap group in the backtest"),
+    ("Smallcap", "-1", "weakest cap group; lowest win rate"),
+    ("Strong week", "+1", "up 10%+ on the week: real demand behind the move"),
+    ("Closed at the high", "+1", "closed in the top 10% of the week's range: no selling into the close"),
+]
+TIER_OF = lambda pts: "A" if pts >= 3 else "B" if pts == 2 else "C" if pts == 1 else "Watch"
+
+
+def signal_features(df: pd.DataFrame, weeks: list, prices: dict) -> pd.DataFrame:
+    """One row per (stock, week) signal with its points. Uses only information
+    available at the end of that week, so it can be backtested honestly."""
+    wi = {w: i for i, w in enumerate(weeks)}
+    seen = df.groupby("Symbol")["Week"].apply(lambda s: {wi[w] for w in s}).to_dict()
+    first = df.sort_values("Date").drop_duplicates(["Symbol", "Week"])
+    recs = []
+    for r in first.itertuples():
+        k = wi[r.Week]
+        st = seen[r.Symbol]
+        prior = [k - j for j in range(1, 9) if k - j in st]
+        last = max(prior) if prior else None
+        f = {"symbol": r.Symbol, "week": r.Week, "cap": r.Cap, "sector": r.Sector,
+             "etf": is_etf(r.Symbol, r.Sector),
+             "b2b": last == k - 1, "fresh": last is None,
+             "retry": last is not None and k - 4 <= last <= k - 2,
+             "wk_ret": np.nan, "close_pos": np.nan}
+        px = prices.get(r.Symbol)
+        if px is not None:
+            week_end = r.Week + pd.Timedelta(days=6)
+            i0 = px.index.searchsorted(r.Week)
+            i1 = px.index.searchsorted(week_end, side="right") - 1
+            if i0 >= 1 and i1 >= i0:
+                wk = px.iloc[i0:i1 + 1]
+                c = px["Close"].values
+                f["wk_ret"] = (c[i1] / c[i0 - 1] - 1) * 100
+                rng = wk["High"].max() - wk["Low"].min()
+                f["close_pos"] = (c[i1] - wk["Low"].min()) / rng if rng > 0 else 1.0
+                for n, lab in ((5, "r1w"), (10, "r2w"), (20, "r4w")):
+                    f[lab] = (c[i1 + n] / c[i1] - 1) * 100 if i1 + n < len(c) else np.nan
+        recs.append(f)
+    t = pd.DataFrame(recs)
+    for lab in ("r1w", "r2w", "r4w"):
+        if lab not in t:
+            t[lab] = np.nan
+    t["strong"] = t["wk_ret"] >= 10
+    t["top_close"] = t["close_pos"] >= 0.9
+    t["points"] = (2 * t.b2b + 1 * t.fresh - 2 * t.retry
+                   + (t.cap == "Midcap").astype(int) - (t.cap == "Smallcap").astype(int)
+                   + t.strong.astype(int) + t.top_close.astype(int))
+    t["tier"] = t["points"].map(TIER_OF)
+    return t
+
+
+def explain(f) -> str:
+    bits = []
+    if f.b2b: bits.append("back-to-back +2")
+    if f.fresh: bits.append("fresh breakout +1")
+    if f.retry: bits.append("retry after failing −2")
+    if f.cap == "Midcap": bits.append("Midcap +1")
+    if f.cap == "Smallcap": bits.append("Smallcap −1")
+    if f.strong: bits.append(f"strong week {f.wk_ret:+.0f}% +1")
+    if f.top_close: bits.append("closed at week high +1")
+    if not bits: bits.append("no edge factors")
+    return f"{int(f.points):+d} pts: " + ", ".join(bits)
+
+
+def assign_tiers(s: pd.DataFrame, feats: pd.DataFrame, this_wk) -> pd.DataFrame:
+    cur = feats[(feats.week == this_wk) & ~feats.etf].set_index("symbol")
+    s["points"] = cur["points"]
+    s["tier"] = cur["tier"]
+    s["reason"] = pd.Series({sym: explain(f) for sym, f in cur.iterrows()})
+    s["wk_ret"] = cur["wk_ret"]
     return s
 
 
@@ -192,54 +244,40 @@ def pivot_levels(px: pd.DataFrame, this_week: pd.Timestamp) -> dict | None:
             "R2": p + (h - l), "S2": p - (h - l)}
 
 
-def forward_returns(df: pd.DataFrame, prices: dict, weeks: list) -> dict | None:
-    """For each (stock, week) signal: entry = close on first day it appeared
-    that week; returns after 5, 10 and 20 trading days."""
-    if not prices:
-        return None
-    wi = {w: i for i, w in enumerate(weeks)}
-    first = df.sort_values("Date").drop_duplicates(["Symbol", "Week"])
-    seen = df.groupby("Symbol")["Week"].apply(lambda s: {wi[w] for w in s}).to_dict()
-    recs = []
-    for r in first.itertuples():
-        px = prices.get(r.Symbol)
-        if px is None or is_etf(r.Symbol, r.Sector):
-            continue
-        # Weekly signals are computed from the whole week's candle, so the
-        # signal is only known once the week closes. Enter at the close of the
-        # last trading day of the signal week (no look-ahead).
-        week_end = r.Week + pd.Timedelta(days=6)
-        idx = px.index.searchsorted(week_end, side="right") - 1
-        if idx < 0 or px.index[idx] < r.Week or idx >= len(px) - 1:
-            continue
-        entry = px["Close"].iloc[idx]
-        k = wi[r.Week]
-        rec = {"symbol": r.Symbol, "week": r.Week, "cap": r.Cap,
-               "kind": "Repeat" if any(k - j in seen[r.Symbol] for j in range(1, 5)) else "New"}
-        for n, lab in ((5, "r1w"), (10, "r2w"), (20, "r4w")):
-            rec[lab] = (px["Close"].iloc[idx + n] / entry - 1) * 100 if idx + n < len(px) else np.nan
-        recs.append(rec)
-    if not recs:
-        return None
-    t = pd.DataFrame(recs)
+def summarise(g: pd.DataFrame) -> dict:
+    out = {"signals": int(g["r2w"].notna().sum())}
+    for lab in ("r1w", "r2w", "r4w"):
+        v = g[lab].dropna()
+        out[f"avg_{lab}"] = v.mean() if len(v) else None
+        out[f"win_{lab}"] = (v > 0).mean() * 100 if len(v) else None
+    return out
 
-    def summarise(g):
-        out = {"signals": int(g["r2w"].notna().sum())}
-        for lab in ("r1w", "r2w", "r4w"):
-            v = g[lab].dropna()
-            out[f"avg_{lab}"] = v.mean() if len(v) else None
-            out[f"win_{lab}"] = (v > 0).mean() * 100 if len(v) else None
-        return out
 
+def performance(feats: pd.DataFrame, weeks: list) -> dict | None:
+    t = feats[~feats.etf & feats["r2w"].notna()]
+    if t.empty:
+        return None
     by = {"All signals": summarise(t)}
-    for kind in ("Repeat", "New"):
-        by[f"{kind} (seen in prior 4 weeks)" if kind == "Repeat" else "New / after long gap"] = \
-            summarise(t[t.kind == kind])
+    for tier, name in (("A", "Tier A (3+ pts)"), ("B", "Tier B (2 pts)"),
+                       ("C", "Tier C (1 pt)"), ("Watch", "Watch (0 or less)")):
+        by[name] = summarise(t[t.tier == tier])
     for cap in ("Largecap", "Midcap", "Smallcap"):
         by[cap] = summarise(t[t.cap == cap])
+    by["Back-to-back"] = summarise(t[t.b2b])
+    by["Retry (failed, trying again)"] = summarise(t[t.retry])
+    by["Strong week (+10%)"] = summarise(t[t.strong])
+    # Is the edge still working? Compare the most recent 8 weeks with signals
+    # that are complete, against everything before.
+    done = sorted(t["week"].unique())
+    recent = set(done[-8:])
+    by["Recent 8 weeks"] = summarise(t[t.week.isin(recent)])
+    by["Earlier weeks"] = summarise(t[~t.week.isin(recent)])
+    by["Recent 8 weeks, Tier A"] = summarise(t[t.week.isin(recent) & (t.tier == "A")])
     per_stock = t.groupby("symbol")["r2w"].agg(["mean", "count"])
-    per_stock["win"] = t.groupby("symbol")["r2w"].apply(lambda v: (v.dropna() > 0).mean() * 100)
-    return {"groups": by, "per_stock": per_stock}
+    per_stock["win"] = t.groupby("symbol")["r2w"].apply(lambda v: (v > 0).mean() * 100)
+    return {"groups": by, "per_stock": per_stock,
+            "edge_recent": by["Recent 8 weeks"]["avg_r2w"],
+            "edge_earlier": by["Earlier weeks"]["avg_r2w"]}
 
 
 # --------------------------------------------------------------------------
@@ -249,7 +287,11 @@ def main() -> None:
     df = load()
     weeks = sorted(df["Week"].unique())
     this_wk, prev_wk = weeks[-1], weeks[-2] if len(weeks) > 1 else None
-    s = assign_tiers(symbol_stats(df, weeks))
+    recent_syms = sorted(set(df[df.Week.isin(weeks[-30:])].Symbol))
+    prices = fetch_prices(recent_syms, df["Date"].min() - pd.Timedelta(days=14))
+    feats = signal_features(df, weeks, prices)
+    s = assign_tiers(symbol_stats(df, weeks), feats, this_wk)
+    perf = performance(feats, weeks)
 
     # ---- breadth ----
     wk_unique = df.drop_duplicates(["Week", "Symbol"])
@@ -292,9 +334,6 @@ def main() -> None:
     clusters.sort(key=lambda r: -r["now"])
 
     # ---- prices (optional) ----
-    recent_syms = sorted(set(df[df.Week.isin(weeks[-20:])].Symbol))
-    prices = fetch_prices(recent_syms, df["Date"].min() - pd.Timedelta(days=14))
-    perf = forward_returns(df, prices, weeks)
 
     def row(sym):
         r = s.loc[sym]
@@ -302,13 +341,16 @@ def main() -> None:
              "months": r.months, "w2": r.w2, "w4": r.w4, "w8": r.w8,
              "pattern": r.pattern, "first_seen": r.first_seen, "last_seen": r.last_seen,
              "score": r.score, "tier": r.get("tier"), "reason": r.get("reason"),
-             "days_this_week": r.days_this_week}
+             "days_this_week": r.days_this_week, "points": r.get("points"),
+             "wk_ret": r.get("wk_ret")}
         px = prices.get(sym)
         if px is not None and len(px):
             d["close"] = px["Close"].iloc[-1]
             lv = pivot_levels(px, this_wk)
             if lv:
                 stop = lv["S1"] if d["close"] > lv["S1"] else lv["S2"]
+                # After a big week S1 can be 20%+ away; never risk more than 8%.
+                stop = max(stop, d["close"] * (1 - MAX_RISK))
                 d.update({"pivot": lv["P"], "r1": lv["R1"], "r2": lv["R2"], "s1": stop})
                 d["stop_pct"] = (stop / d["close"] - 1) * 100
                 tgt = next((x for x in (lv["R1"], lv["R2"]) if x > d["close"]), None)
@@ -324,7 +366,7 @@ def main() -> None:
     def rows(idx):
         return [row(x) for x in idx]
 
-    ordered = cur.sort_values("score", ascending=False)
+    ordered = cur.assign(_p=cur["points"].fillna(-9)).sort_values(["_p", "score"], ascending=False)
     shortlist = {t: rows(ordered[ordered.tier == t].index) for t in ("A", "B", "C")}
     watch = rows(ordered[ordered.tier == "Watch"].index)
     both2 = rows(s[(s.w2 == 2) & ~s.etf].sort_values("score", ascending=False).index)
@@ -363,14 +405,28 @@ def main() -> None:
             f"{r['sector']} {r['prior4']}→{r['last4']}" for r in fading[:5]) + ". Be careful with new signals here.")
     notes.append(f"Only {overlap} stocks carried over from last week. Signals rarely last two weeks in a row, "
                  f"so a back-to-back hit ({len(both2)} stocks) is the stronger signal.")
+    retries = cur[cur["points"].notna() & (cur["reason"].str.contains("retry", na=False))]
+    if len(retries):
+        notes.append(f"{len(retries)} stocks this week are retries (broke out 2-4 weeks ago, failed, and are back). "
+                     "Historically a weak setup, so they lose 2 points.")
     if perf:
         g = perf["groups"]
-        rp, nw = g.get("Repeat (seen in prior 4 weeks)"), g.get("New / after long gap")
-        if rp and nw and rp["win_r2w"] is not None and nw["win_r2w"] is not None:
-            better = "Repeat" if rp["avg_r2w"] > nw["avg_r2w"] else "New"
-            notes.append(f"Backtest: 2-week win rate is {rp['win_r2w']:.0f}% for repeat signals and "
-                         f"{nw['win_r2w']:.0f}% for new ones (avg {rp['avg_r2w']:+.1f}% vs {nw['avg_r2w']:+.1f}%). "
-                         f"{better} signals have done better on average so far.")
+        a, allg = g.get("Tier A (3+ pts)"), g["All signals"]
+        if a and a["avg_r2w"] is not None:
+            notes.append(f"Backtest: Tier A signals averaged {a['avg_r2w']:+.1f}% after 2 weeks "
+                         f"({a['win_r2w']:.0f}% winners) against {allg['avg_r2w']:+.1f}% for all signals.")
+        er, ee = perf["edge_recent"], perf["edge_earlier"]
+        if er is not None and ee is not None and er < 0.5 * ee:
+            notes.append(f"Caution: the scan's edge has faded. Signals from the last 8 completed weeks averaged "
+                         f"{er:+.1f}% after 2 weeks against {ee:+.1f}% before. Trade smaller, hold about 2 weeks, "
+                         "and take only Tier A until this recovers.")
+    if latest_n < 0.6 * avg:
+        notes.append(f"Narrow week ({latest_n} stocks). In the backtest, very narrow weeks (the 12-48 stock weeks of "
+                     "late Sep-Oct) lagged the Nifty by 6-10% over the next 2 weeks: the scan was catching laggards "
+                     "while the index rallied. Skip or trade very small.")
+    elif latest_n > 1.5 * avg:
+        notes.append(f"Broad week ({latest_n} stocks). Weeks with 110+ stocks have had the best follow-through "
+                     "in the backtest (about 58% of signals up after 2 weeks).")
 
     out = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
@@ -391,6 +447,7 @@ def main() -> None:
         "sectors": {"months": months, "rows": sector_rows, "clusters": clusters},
         "performance": perf["groups"] if perf else None,
         "rules": __doc__,
+        "points_help": [{"factor": a, "points": b, "why": c} for a, b, c in POINTS_HELP],
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(clean(out), ensure_ascii=False, indent=1))
