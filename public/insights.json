@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-24T10:11+00:00",
+ "generated_at": "2026-11-24T20:54+00:00",
  "data_from": "2026-03-16",
  "data_to": "2026-11-24",
  "current_week": "2026-11-23",
@@ -3388,22 +3388,22 @@
  },
  "performance": {
   "All signals": {
-   "signals": 2159,
+   "signals": 2155,
    "avg_r1w": 0.94,
-   "win_r1w": 53.45,
+   "win_r1w": 53.46,
    "avg_r2w": 1.67,
-   "win_r2w": 52.48,
-   "avg_r4w": 2.58,
-   "win_r4w": 51.59
+   "win_r2w": 52.53,
+   "avg_r4w": 2.59,
+   "win_r4w": 51.64
   },
   "Tier A (3+ pts)": {
-   "signals": 582,
-   "avg_r1w": 1.76,
-   "win_r1w": 59.79,
+   "signals": 581,
+   "avg_r1w": 1.77,
+   "win_r1w": 59.72,
    "avg_r2w": 3.17,
-   "win_r2w": 59.79,
-   "avg_r4w": 4.49,
-   "win_r4w": 54.96
+   "win_r2w": 59.9,
+   "avg_r4w": 4.5,
+   "win_r4w": 55.07
   },
   "Tier B (2 pts)": {
    "signals": 405,
@@ -3424,22 +3424,22 @@
    "win_r4w": 52.23
   },
   "Watch (0 or less)": {
-   "signals": 683,
+   "signals": 680,
    "avg_r1w": 0.29,
-   "win_r1w": 47.29,
-   "avg_r2w": 0.57,
-   "win_r2w": 46.12,
-   "avg_r4w": 1.72,
-   "win_r4w": 48.12
+   "win_r1w": 47.35,
+   "avg_r2w": 0.58,
+   "win_r2w": 46.18,
+   "avg_r4w": 1.74,
+   "win_r4w": 48.19
   },
   "Largecap": {
-   "signals": 687,
-   "avg_r1w": 0.93,
-   "win_r1w": 56.33,
-   "avg_r2w": 1.76,
-   "win_r2w": 54.0,
-   "avg_r4w": 2.98,
-   "win_r4w": 53.87
+   "signals": 683,
+   "avg_r1w": 0.94,
+   "win_r1w": 56.37,
+   "avg_r2w": 1.78,
+   "win_r2w": 54.17,
+   "avg_r4w": 3.01,
+   "win_r4w": 54.07
   },
   "Midcap": {
    "signals": 832,
@@ -3469,22 +3469,22 @@
    "win_r4w": 50.49
   },
   "Retry (failed, trying again)": {
-   "signals": 542,
+   "signals": 539,
    "avg_r1w": 0.31,
-   "win_r1w": 46.31,
-   "avg_r2w": 0.61,
-   "win_r2w": 45.39,
-   "avg_r4w": 1.86,
-   "win_r4w": 49.5
+   "win_r1w": 46.38,
+   "avg_r2w": 0.62,
+   "win_r2w": 45.45,
+   "avg_r4w": 1.88,
+   "win_r4w": 49.6
   },
   "Strong week (+10%)": {
-   "signals": 1348,
+   "signals": 1347,
    "avg_r1w": 1.06,
-   "win_r1w": 53.93,
-   "avg_r2w": 2.08,
-   "win_r2w": 53.71,
-   "avg_r4w": 3.11,
-   "win_r4w": 51.94
+   "win_r1w": 53.9,
+   "avg_r2w": 2.09,
+   "win_r2w": 53.75,
+   "avg_r4w": 3.12,
+   "win_r4w": 51.98
   },
   "Recent 8 weeks": {
    "signals": 407,
@@ -3496,13 +3496,13 @@
    "win_r4w": 31.0
   },
   "Earlier weeks": {
-   "signals": 1752,
+   "signals": 1748,
    "avg_r1w": 1.07,
-   "win_r1w": 53.71,
+   "win_r1w": 53.72,
    "avg_r2w": 2.3,
-   "win_r2w": 54.74,
-   "avg_r4w": 3.46,
-   "win_r4w": 53.94
+   "win_r2w": 54.81,
+   "avg_r4w": 3.47,
+   "win_r4w": 54.0
   },
   "Recent 8 weeks, Tier A": {
    "signals": 119,
