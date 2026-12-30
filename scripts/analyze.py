@@ -202,7 +202,7 @@ def assign_tiers(s: pd.DataFrame, feats: pd.DataFrame, this_wk) -> pd.DataFrame:
 # --------------------------------------------------------------------------
 # Optional prices
 # --------------------------------------------------------------------------
-def fetch_prices(symbols: list[str], start: pd.Timestamp) -> dict[str, pd.DataFrame]:
+def _download(symbols: list[str], start: pd.Timestamp) -> dict[str, pd.DataFrame]:
     try:
         import yfinance as yf
     except ImportError:
@@ -227,7 +227,42 @@ def fetch_prices(symbols: list[str], start: pd.Timestamp) -> dict[str, pd.DataFr
                     out[t[:-3]] = d[["Open", "High", "Low", "Close"]].copy()
             except KeyError:
                 pass
-    print(f"prices: {len(out)}/{len(symbols)} symbols")
+    return out
+
+
+PRICE_CACHE = ROOT / ".cache" / "prices.pkl"
+
+
+def fetch_prices(symbols: list[str], start: pd.Timestamp) -> dict[str, pd.DataFrame]:
+    """Daily prices from `start`, using a local cache so a daily run only
+    downloads the last few days instead of every stock's full history."""
+    import pickle
+    cache: dict[str, pd.DataFrame] = {}
+    try:
+        cache = pickle.loads(PRICE_CACHE.read_bytes())
+    except Exception:
+        pass
+    covered = [s for s in symbols if s in cache and len(cache[s]) and cache[s].index[0] <= start + pd.Timedelta(days=5)]
+    missing = [s for s in symbols if s not in set(covered)]
+    fresh: dict[str, pd.DataFrame] = {}
+    if covered:
+        # Re-fetch a week of overlap so late corrections from Yahoo replace old rows.
+        since = min(cache[s].index[-1] for s in covered) - pd.Timedelta(days=7)
+        fresh.update(_download(covered, since))
+    if missing:
+        fresh.update(_download(missing, start))
+    for s, d in fresh.items():
+        old = cache.get(s)
+        merged = d if old is None else pd.concat([old[old.index < d.index[0]], d])
+        cache[s] = merged[~merged.index.duplicated(keep="last")]
+    try:
+        PRICE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        PRICE_CACHE.write_bytes(pickle.dumps(cache))
+    except Exception as e:
+        print("could not save price cache:", e)
+    out = {s: cache[s][cache[s].index >= start] for s in symbols if s in cache and len(cache[s])}
+    print(f"prices: {len(out)}/{len(symbols)} symbols "
+          f"({len(covered)} from cache + recent days, {len(missing)} full downloads)")
     return out
 
 

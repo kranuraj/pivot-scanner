@@ -13,7 +13,14 @@ const outDir = path.resolve('data/inbox');
 fs.mkdirSync(outDir, { recursive: true });
 const today = new Date().toISOString().slice(0, 10);
 
-const browser = await chromium.launch();
+// GitHub's Ubuntu machines already have Google Chrome, so use it and skip
+// downloading a browser. Fall back to Playwright's own Chromium elsewhere.
+let browser;
+try {
+  browser = await chromium.launch({ channel: 'chrome' });
+} catch {
+  browser = await chromium.launch();
+}
 const context = await browser.newContext({
   acceptDownloads: true,
   viewport: { width: 1600, height: 1000 },

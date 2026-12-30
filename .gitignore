@@ -3,3 +3,4 @@ __pycache__/
 debug-*.png
 .vercel
 .impeccable/
+.cache/
